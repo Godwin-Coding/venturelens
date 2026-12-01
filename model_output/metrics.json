@@ -1,0 +1,283 @@
+{
+  "label": "followon_raise_24m",
+  "rows_total": 10016,
+  "quick_relaunch_rows": 381,
+  "label_comparison": [
+    {
+      "label": "followon_raise_24m",
+      "labelled_rows": 7548,
+      "rate_train": 0.25111001480019735,
+      "rate_validation": 0.18234865061998543,
+      "rate_test": 0.13330193122939238,
+      "val_pr_auc_logistic": 0.33373108067499024,
+      "val_lift": 1.8301812464216463
+    },
+    {
+      "label": "followon_raise_24m_min3m",
+      "labelled_rows": 7167,
+      "rate_train": 0.19703782068235917,
+      "rate_validation": 0.15268329554043839,
+      "rate_test": 0.10809500727096462,
+      "val_pr_auc_logistic": 0.2691832642859062,
+      "val_lift": 1.7630171220309603
+    },
+    {
+      "label": "followon_formd_24m",
+      "labelled_rows": 7548,
+      "rate_train": 0.10113468179575728,
+      "rate_validation": 0.06491611962071481,
+      "rate_test": 0.046632124352331605,
+      "val_pr_auc_logistic": 0.20392769505162914,
+      "val_lift": 3.141403032761613
+    }
+  ],
+  "splits": {
+    "train": {
+      "rows": 4054,
+      "positive_rate": 0.25111001480019735
+    },
+    "validation": {
+      "rows": 1371,
+      "positive_rate": 0.18234865061998543
+    },
+    "test": {
+      "rows": 2123,
+      "positive_rate": 0.13330193122939238
+    }
+  },
+  "validation": [
+    {
+      "model": "scorecard",
+      "val_pr_auc": 0.28760622107054024,
+      "val_roc_auc": 0.6174130240856378,
+      "val_brier_oof": 0.14136553539677083,
+      "calibration": "isotonic"
+    },
+    {
+      "model": "logistic[startup_only]",
+      "val_pr_auc": 0.3314487434718771,
+      "val_roc_auc": 0.6497591436217663,
+      "val_brier_oof": 0.14022324371297012,
+      "calibration": "platt"
+    },
+    {
+      "model": "lightgbm[startup_only]",
+      "val_pr_auc": 0.3326664545733641,
+      "val_roc_auc": 0.650506690454951,
+      "val_brier_oof": 0.1394576096750192,
+      "calibration": "isotonic"
+    },
+    {
+      "model": "logistic[startup_plus_market]",
+      "val_pr_auc": 0.33373108067499024,
+      "val_roc_auc": 0.6522569134701159,
+      "val_brier_oof": 0.1390222509439945,
+      "calibration": "isotonic"
+    },
+    {
+      "model": "lightgbm[startup_plus_market]",
+      "val_pr_auc": 0.3312571085514706,
+      "val_roc_auc": 0.6498679750223015,
+      "val_brier_oof": 0.1404972704852015,
+      "calibration": "platt"
+    }
+  ],
+  "selected_model": "logistic[startup_plus_market]",
+  "bootstrap_range": {
+    "median_width": 0.04780984641934406,
+    "mean_width": 0.06647545792657704,
+    "share_containing_point_estimate": 0.8798869524258125
+  },
+  "test": [
+    {
+      "model": "scorecard",
+      "pr_auc": 0.18881058330395126,
+      "roc_auc": 0.6203813949915502,
+      "brier": 0.11680076341003079,
+      "log_loss": 0.39265598614989783,
+      "ece": 0.047746667488286224,
+      "base_rate": 0.13330193122939238,
+      "brier_constant_forecast": 0.11793810704288629,
+      "precision_top_decile": 0.2688679245283019,
+      "ci95": {
+        "pr_auc": [
+          0.15892663813201868,
+          0.21994073396601807
+        ],
+        "roc_auc": [
+          0.58747779132035,
+          0.6568279286074656
+        ],
+        "brier": [
+          0.10679149920911483,
+          0.1263671499204658
+        ]
+      }
+    },
+    {
+      "model": "logistic[startup_only]",
+      "pr_auc": 0.26495022769876264,
+      "roc_auc": 0.6468581963435243,
+      "brier": 0.11139576031069111,
+      "log_loss": 0.37816931611102533,
+      "ece": 0.03538545038282426,
+      "base_rate": 0.13330193122939238,
+      "brier_constant_forecast": 0.11793810704288629,
+      "precision_top_decile": 0.32547169811320753,
+      "ci95": {
+        "pr_auc": [
+          0.21549253879113195,
+          0.3228256142694692
+        ],
+        "roc_auc": [
+          0.6106177715484049,
+          0.6843846278641708
+        ],
+        "brier": [
+          0.10138019970829307,
+          0.12126234759298848
+        ]
+      }
+    },
+    {
+      "model": "lightgbm[startup_only]",
+      "pr_auc": 0.23188049647226788,
+      "roc_auc": 0.653775541557843,
+      "brier": 0.11479238808928173,
+      "log_loss": 0.38654320797001274,
+      "ece": 0.04579261371931581,
+      "base_rate": 0.13330193122939238,
+      "brier_constant_forecast": 0.11793810704288629,
+      "precision_top_decile": 0.3113207547169811,
+      "ci95": {
+        "pr_auc": [
+          0.18979906194164176,
+          0.2774787726817845
+        ],
+        "roc_auc": [
+          0.617931322115033,
+          0.6904745051424565
+        ],
+        "brier": [
+          0.10513783537075093,
+          0.12427097341712255
+        ]
+      }
+    },
+    {
+      "model": "logistic[startup_plus_market]",
+      "pr_auc": 0.23707996252981234,
+      "roc_auc": 0.6441513673375328,
+      "brier": 0.1105754389261111,
+      "log_loss": 0.3743157146548693,
+      "ece": 0.03390882947066175,
+      "base_rate": 0.13330193122939238,
+      "brier_constant_forecast": 0.11793810704288629,
+      "precision_top_decile": 0.32547169811320753,
+      "ci95": {
+        "pr_auc": [
+          0.19296913363418822,
+          0.28563215306061035
+        ],
+        "roc_auc": [
+          0.6079441159151103,
+          0.6796436072457998
+        ],
+        "brier": [
+          0.09976026806910364,
+          0.12126312251857461
+        ]
+      }
+    },
+    {
+      "model": "lightgbm[startup_plus_market]",
+      "pr_auc": 0.24859274656460534,
+      "roc_auc": 0.6578122599477647,
+      "brier": 0.11225501266492055,
+      "log_loss": 0.37858168604608,
+      "ece": 0.03605461586137658,
+      "base_rate": 0.13330193122939238,
+      "brier_constant_forecast": 0.11793810704288629,
+      "precision_top_decile": 0.30660377358490565,
+      "ci95": {
+        "pr_auc": [
+          0.20462865154651058,
+          0.30227730516662293
+        ],
+        "roc_auc": [
+          0.6242833681006993,
+          0.6921035156448945
+        ],
+        "brier": [
+          0.10238889393921694,
+          0.12174006375546494
+        ]
+      }
+    }
+  ],
+  "ablation": {
+    "startup_only": {
+      "val": {
+        "val_pr_auc": 0.3326664545733641,
+        "val_roc_auc": 0.650506690454951,
+        "val_brier_oof": 0.1394576096750192,
+        "calibration": "isotonic"
+      },
+      "test_pr_auc": 0.23188049647226788,
+      "test_brier": 0.11479238808928173
+    },
+    "startup_plus_market": {
+      "val": {
+        "val_pr_auc": 0.3312571085514706,
+        "val_roc_auc": 0.6498679750223015,
+        "val_brier_oof": 0.1404972704852015,
+        "calibration": "platt"
+      },
+      "test_pr_auc": 0.24859274656460534,
+      "test_brier": 0.11225501266492055
+    }
+  },
+  "go_no_go": {
+    "decision": "GO",
+    "criteria": [
+      {
+        "criterion": "Validation PR AUC >= 1.25 x validation base rate",
+        "pass": true,
+        "detail": "0.334 vs 0.228"
+      },
+      {
+        "criterion": "Test PR AUC 95% CI lower bound above test base rate",
+        "pass": true,
+        "detail": "0.193 vs 0.133"
+      },
+      {
+        "criterion": "Test Brier better than a constant forecast at the validation base rate",
+        "pass": true,
+        "detail": "0.1106 vs 0.1179"
+      },
+      {
+        "criterion": "Beats the scorecard and logistic baselines on test PR AUC (informative)",
+        "pass": true,
+        "detail": "selected model is itself the logistic baseline"
+      }
+    ],
+    "calibration_warning": false
+  },
+  "top_features": {
+    "max_amount_usd": 0.2094,
+    "campaign_length_days": 0.1528,
+    "prior_formd_raises": 0.0882,
+    "net_income_prior_usd": 0.0772,
+    "cash_recent_usd": 0.0742,
+    "net_income_recent_usd": 0.0532,
+    "max_to_target_ratio": 0.045,
+    "nasdaq_return_3m": 0.0394,
+    "prior_regcf_offerings": 0.031,
+    "employees": 0.031,
+    "revenue_prior_usd": 0.0305,
+    "total_assets_recent_usd": 0.0288,
+    "security_type=equity": 0.0249,
+    "revenue_recent_usd": 0.0213,
+    "vix_close": 0.0196
+  }
+}
