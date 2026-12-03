@@ -25,23 +25,27 @@ The fourth criterion is informative only; the decision uses the first three.
 
 | Model | PR AUC [95% CI] | ROC AUC [95% CI] | Brier | Log loss | ECE | Precision in top 10% |
 | --- | --- | --- | --- | --- | --- | --- |
-| scorecard | 0.189 [0.159, 0.220] | 0.620 [0.587, 0.657] | 0.1168 | 0.393 | 0.048 | 26.9% |
+| scorecard | 0.189 [0.159, 0.220] | 0.620 [0.587, 0.657] | 0.1168 | 0.393 | 0.048 | 25.5% |
 | logistic[startup_only] | 0.265 [0.215, 0.323] | 0.647 [0.611, 0.684] | 0.1114 | 0.378 | 0.035 | 32.5% |
 | lightgbm[startup_only] | 0.232 [0.190, 0.277] | 0.654 [0.618, 0.690] | 0.1148 | 0.387 | 0.046 | 31.1% |
-| logistic[startup_plus_market] | 0.237 [0.193, 0.286] | 0.644 [0.608, 0.680] | 0.1106 | 0.374 | 0.034 | 32.5% |
+| logistic[startup_plus_market] | 0.237 [0.193, 0.286] | 0.644 [0.608, 0.680] | 0.1106 | 0.374 | 0.024 | 32.5% |
 | lightgbm[startup_plus_market] | 0.249 [0.205, 0.302] | 0.658 [0.624, 0.692] | 0.1123 | 0.379 | 0.036 | 30.7% |
 
 Test base rate 13.3%; a model with no skill has PR AUC about equal to it. Brier of a constant forecast at the validation rate: 0.1179.
 
 ## Validation (used for tuning, calibration and model selection)
 
-| Model | PR AUC | ROC AUC | Out-of-fold Brier after calibration | Calibration |
-| --- | --- | --- | --- | --- |
-| scorecard | 0.288 | 0.617 | 0.1414 | isotonic |
-| logistic[startup_only] | 0.331 | 0.650 | 0.1402 | platt |
-| lightgbm[startup_only] | 0.333 | 0.651 | 0.1395 | isotonic |
-| logistic[startup_plus_market] | 0.334 | 0.652 | 0.1390 | isotonic |
-| lightgbm[startup_plus_market] | 0.331 | 0.650 | 0.1405 | platt |
+Brier, log loss and ECE use out-of-fold calibrated predictions (5-fold within validation).
+
+| Model | PR AUC | ROC AUC | Brier | Log loss | ECE | Precision in top 10% | Calibration |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| scorecard | 0.288 | 0.617 | 0.1414 | 0.454 | 0.024 | 40.1% | isotonic |
+| logistic[startup_only] | 0.331 | 0.650 | 0.1402 | 0.450 | 0.032 | 45.3% | platt |
+| lightgbm[startup_only] | 0.333 | 0.651 | 0.1395 | 0.453 | 0.020 | 46.7% | isotonic |
+| logistic[startup_plus_market] | 0.334 | 0.652 | 0.1390 | 0.446 | 0.032 | 46.0% | isotonic |
+| lightgbm[startup_plus_market] | 0.331 | 0.650 | 0.1405 | 0.450 | 0.038 | 43.1% | platt |
+
+Validation base rate 18.2%. Brier of a constant forecast at the training rate: 0.1538.
 
 ## Ablation: does market context help?
 

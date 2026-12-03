@@ -186,15 +186,15 @@ def tune_lgbm(Xtr, ytr, Xva, yva, n_trials, seed):
 
 def choose_calibrator(p_val, y_val, seed):
     """5-fold CV on the validation set; pick the method with the lower out-of-fold Brier score."""
-    scores = {}
+    scores, oofs = {}, {}
     skf = StratifiedKFold(5, shuffle=True, random_state=seed)
     for method in ("platt", "isotonic"):
         oof = np.zeros(len(y_val))
         for tr, te in skf.split(p_val, y_val):
             oof[te] = vm.Calibrator(method).fit(p_val[tr], y_val[tr]).transform(p_val[te])
-        scores[method] = brier_score_loss(y_val, oof)
+        scores[method], oofs[method] = brier_score_loss(y_val, oof), oof
     method = min(scores, key=scores.get)
-    return vm.Calibrator(method).fit(p_val, y_val), scores
+    return vm.Calibrator(method).fit(p_val, y_val), scores, oofs[method]
 
 
 # --------------------------------------------------------------------------------------
@@ -254,23 +254,23 @@ def main(argv=None):
     # ---------------- 2-4. models per feature set (tuned and calibrated on validation) -----------
     candidates = {}
     sc = fit_scorecard(tr, ytr)
-    cal, cal_scores = choose_calibrator(sc(va), yva, args.seed)
-    candidates["scorecard"] = dict(kind="scorecard", feats=None, raw_va=sc(va), raw_te=sc(te), cal=cal,
+    cal, cal_scores, oof_va = choose_calibrator(sc(va), yva, args.seed)
+    candidates["scorecard"] = dict(kind="scorecard", feats=None, raw_va=sc(va), raw_te=sc(te), cal=cal, oof_va=oof_va,
                                    cal_scores=cal_scores, detail="0-7 points; smoothed training rate per score")
     for fs_name, fs in vm.FEATURE_SETS.items():
         pre = vm.Preprocessor(fs).fit(tr)
         LOG.info("Step 2-4 [%s]: logistic regression", fs_name)
         s, C, mlog = tune_logistic(pre.transform_linear(tr), ytr, pre.transform_linear(va), yva, args.seed)
         raw_va, raw_te = mlog.predict_proba(pre.transform_linear(va))[:, 1], mlog.predict_proba(pre.transform_linear(te))[:, 1]
-        cal, cal_scores = choose_calibrator(raw_va, yva, args.seed)
+        cal, cal_scores, oof_va = choose_calibrator(raw_va, yva, args.seed)
         candidates[f"logistic[{fs_name}]"] = dict(kind="logistic", feats=fs, pre=pre, model=mlog, params={"C": C},
-                                                 raw_va=raw_va, raw_te=raw_te, cal=cal, cal_scores=cal_scores)
+                                                 oof_va=oof_va, raw_va=raw_va, raw_te=raw_te, cal=cal, cal_scores=cal_scores)
         LOG.info("Step 2-4 [%s]: LightGBM random search (%d trials)", fs_name, args.n_trials)
         s, params, mg = tune_lgbm(pre.transform_tree(tr), ytr, pre.transform_tree(va), yva, args.n_trials, args.seed)
         raw_va, raw_te = mg.predict_proba(pre.transform_tree(va))[:, 1], mg.predict_proba(pre.transform_tree(te))[:, 1]
-        cal, cal_scores = choose_calibrator(raw_va, yva, args.seed)
+        cal, cal_scores, oof_va = choose_calibrator(raw_va, yva, args.seed)
         candidates[f"lightgbm[{fs_name}]"] = dict(kind="lightgbm", feats=fs, pre=pre, model=mg, params=params,
-                                                 raw_va=raw_va, raw_te=raw_te, cal=cal, cal_scores=cal_scores)
+                                                 oof_va=oof_va, raw_va=raw_va, raw_te=raw_te, cal=cal, cal_scores=cal_scores)
 
     # validation metrics are computed on calibrated predictions where calibration was fitted on the
     # same validation set, so use the UNcalibrated scores for ranking metrics (PR/ROC AUC are unchanged
@@ -278,9 +278,13 @@ def main(argv=None):
     rows = []
     for name, c in candidates.items():
         c["p_te"] = c["cal"].transform(c["raw_te"])
+        full = metrics(yva, c["oof_va"], ytr.mean())   # probability metrics use out-of-fold calibration
         vm_ = {"val_pr_auc": float(average_precision_score(yva, c["raw_va"])),
                "val_roc_auc": float(roc_auc_score(yva, c["raw_va"])),
-               "val_brier_oof": float(min(c["cal_scores"].values())), "calibration": c["cal"].method}
+               "val_brier_oof": float(min(c["cal_scores"].values())), "calibration": c["cal"].method,
+               "val_log_loss_oof": full["log_loss"], "val_ece_oof": full["ece"],
+               "val_precision_top_decile": float(yva[np.argsort(-c["raw_va"])[: max(1, len(yva) // 10)]].mean()),
+               "val_brier_constant_train_rate": full["brier_constant_forecast"]}
         c["val"] = vm_
         rows.append({"model": name, **vm_})
     R["validation"] = rows
@@ -442,9 +446,14 @@ def write_report(R, c, out):
     L += ["", f"Test base rate {t0['base_rate']:.1%}; a model with no skill has PR AUC about equal to it. "
           f"Brier of a constant forecast at the validation rate: {t0['brier_constant_forecast']:.4f}."]
     L += ["", "## Validation (used for tuning, calibration and model selection)", "",
-          "| Model | PR AUC | ROC AUC | Out-of-fold Brier after calibration | Calibration |", "| --- | --- | --- | --- | --- |"]
-    L += [f"| {r['model']} | {f(r['val_pr_auc'])} | {f(r['val_roc_auc'])} | {r['val_brier_oof']:.4f} | {r['calibration']} |"
+          "Brier, log loss and ECE use out-of-fold calibrated predictions (5-fold within validation).", "",
+          "| Model | PR AUC | ROC AUC | Brier | Log loss | ECE | Precision in top 10% | Calibration |",
+          "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+    L += [f"| {r['model']} | {f(r['val_pr_auc'])} | {f(r['val_roc_auc'])} | {r['val_brier_oof']:.4f} | "
+          f"{f(r['val_log_loss_oof'])} | {f(r['val_ece_oof'])} | {r['val_precision_top_decile']:.1%} | {r['calibration']} |"
           for r in R["validation"]]
+    L += ["", f"Validation base rate {R['splits']['validation']['positive_rate']:.1%}. Brier of a constant forecast at the "
+          f"training rate: {R['validation'][0]['val_brier_constant_train_rate']:.4f}."]
     L += ["", "## Ablation: does market context help?", "", "| LightGBM features | Val PR AUC | Test PR AUC | Test Brier |",
           "| --- | --- | --- | --- |"]
     L += [f"| {k} | {f(v['val']['val_pr_auc'])} | {f(v['test_pr_auc'])} | {v['test_brier']:.4f} |" for k, v in R["ablation"].items()]
