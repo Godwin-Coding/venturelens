@@ -110,13 +110,17 @@ class PoliteClient:
 
     def __init__(self, user_agent: str, max_attempts: int = 7, timeout: int = 120):
         self.session = requests.Session()
-        self.session.headers.update({
-            "User-Agent": user_agent,
-            "Accept-Encoding": "gzip, deflate",
-        })
+        self.session.headers.update({"Accept-Encoding": "gzip, deflate"})
+        self.user_agent = user_agent
         self.max_attempts = max_attempts
         self.timeout = timeout
         self._last_request: dict[str, float] = {}
+
+    def headers_for(self, url: str) -> dict[str, str]:
+        """The SEC requires a User-Agent with a name and email. Other sites get requests'
+        default User-Agent: FRED drops connections that send a custom or browser-like one."""
+        host = urlparse(url).hostname or ""
+        return {"User-Agent": self.user_agent} if host == "sec.gov" or host.endswith(".sec.gov") else {}
 
     def _wait_turn(self, url: str) -> None:
         host = urlparse(url).hostname or ""
@@ -144,7 +148,7 @@ class PoliteClient:
             self._wait_turn(url)
             resp = None
             try:
-                resp = self.session.get(url, timeout=self.timeout, stream=stream)
+                resp = self.session.get(url, timeout=self.timeout, stream=stream, headers=self.headers_for(url))
                 if resp.status_code == 200:
                     return resp
                 if resp.status_code == 404:

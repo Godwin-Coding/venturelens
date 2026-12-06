@@ -8,6 +8,8 @@ Used by src/demo_company.py now and by the Streamlit app later.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from io import StringIO
+from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
@@ -68,44 +70,104 @@ def answers_to_row(a: dict[str, Any], as_of: Optional[date] = None) -> pd.DataFr
     return pd.DataFrame([row])
 
 
-def market_features(as_of: Optional[date] = None, manual: Optional[dict] = None, timeout: int = 15) -> tuple[dict, str]:
-    """Market context as of a date. Tries FRED's public CSV download first; if that fails
-    (offline, blocked), uses the `manual` values. Returns (features, source description)."""
+def _fetch_fred_series(session, sid: str, timeout: tuple[int, int]) -> pd.DataFrame:
+    r = session.get(FRED_CSV_URL.format(series=sid), timeout=timeout)
+    r.raise_for_status()
+    if "<html" in r.text[:500].lower():
+        raise ValueError("FRED returned a web page instead of CSV data (maintenance or block page)")
+    df = pd.read_csv(StringIO(r.text))
+    if df.shape[1] < 2:
+        raise ValueError(f"unexpected CSV layout: columns {list(df.columns)}")
+    df = df.iloc[:, :2]
+    df.columns = ["date", "value"]
+    return df
+
+
+def _clean(df: pd.DataFrame) -> pd.DataFrame:
+    """Accepts both layouts: FRED's own (observation_date, SERIES_ID) and ours (date, value)."""
+    if df.shape[1] < 2:
+        raise ValueError(f"unexpected FRED file layout: columns {list(df.columns)}")
+    out = pd.DataFrame({"date": pd.to_datetime(df.iloc[:, 0], errors="coerce"),
+                        "value": pd.to_numeric(df.iloc[:, 1], errors="coerce")})
+    return out.dropna()
+
+
+def _features_from(series: dict[str, pd.DataFrame], as_of: date) -> dict:
+    def asof(sid, d, max_stale):
+        s = series[sid]
+        before = s.loc[s["date"] <= pd.Timestamp(d)]
+        if before.empty:
+            return np.nan
+        last_date, last_value = before.iloc[-1]["date"], before.iloc[-1]["value"]
+        if (pd.Timestamp(d) - pd.Timestamp(last_date)).days > max_stale:
+            return np.nan
+        return float(last_value)
+
+    nq = asof("NASDAQCOM", as_of, 10)
+    return {
+        "nasdaq_return_3m": nq / asof("NASDAQCOM", as_of - timedelta(days=91), 10) - 1,
+        "nasdaq_return_12m": nq / asof("NASDAQCOM", as_of - timedelta(days=365), 10) - 1,
+        "vix_close": asof("VIXCLS", as_of, 10),
+        "treasury_10y_yield_pct": asof("DGS10", as_of, 10),
+        "fed_funds_rate_pct": asof("FEDFUNDS", as_of, 45),
+    }
+
+
+def market_features(as_of: Optional[date] = None, manual: Optional[dict] = None,
+                    cache_dirs: tuple[str, ...] = ("data_cache/fred_live", "data_cache/fred"),
+                    timeout: tuple[int, int] = (10, 30), retries: int = 2) -> tuple[dict, str]:
+    """Market context as of a date, from the best available source:
+
+      1. live FRED download (2 retries with backoff, 30 s read timeout); saved to data_cache/fred_live/
+      2. the most recent FRED files already on disk (from an earlier live run or build_dataset.py),
+         using their latest date if that is before `as_of`
+      3. the `manual` values
+
+    Returns (features, description of the source used, including the error if live download failed)."""
     as_of = as_of or date.today()
-    try:
-        import requests
-        series = {}
-        for sid in FRED_SERIES:
-            r = requests.get(FRED_CSV_URL.format(series=sid), timeout=timeout,
-                             headers={"User-Agent": "VentureLens-demo"})
-            r.raise_for_status()
-            from io import StringIO
-            df = pd.read_csv(StringIO(r.text))
-            df.columns = ["date", "value"]
-            df["date"] = pd.to_datetime(df["date"], errors="coerce")
-            df["value"] = pd.to_numeric(df["value"], errors="coerce")
-            series[sid] = df.dropna()
+    import requests
+    from requests.adapters import HTTPAdapter
+    from urllib3.util.retry import Retry
 
-        def asof(sid, d, max_stale):
-            s = series[sid]
-            s = s[s["date"] <= pd.Timestamp(d)]
-            if s.empty or (pd.Timestamp(d) - s["date"].iloc[-1]).days > max_stale:
-                return np.nan
-            return float(s["value"].iloc[-1])
+    session = requests.Session()
+    # Keep requests' default User-Agent: FRED drops connections that send a custom or
+    # browser-like one (diagnosed with tools/check_fred.py).
+    session.mount("https://", HTTPAdapter(max_retries=Retry(
+        total=retries, backoff_factor=2, status_forcelist=[429, 500, 502, 503, 504],
+        allowed_methods=["GET"], respect_retry_after_header=True)))
 
-        nq = asof("NASDAQCOM", as_of, 10)
-        out = {
-            "nasdaq_return_3m": nq / asof("NASDAQCOM", as_of - timedelta(days=91), 10) - 1,
-            "nasdaq_return_12m": nq / asof("NASDAQCOM", as_of - timedelta(days=365), 10) - 1,
-            "vix_close": asof("VIXCLS", as_of, 10),
-            "treasury_10y_yield_pct": asof("DGS10", as_of, 10),
-            "fed_funds_rate_pct": asof("FEDFUNDS", as_of, 45),
-        }
-        return out, f"FRED, as of {as_of}"
-    except Exception as exc:  # noqa: BLE001 - any failure falls back to manual values
-        if manual is None:
-            raise RuntimeError(f"Could not fetch FRED data ({exc}) and no manual market values given") from exc
-        return dict(manual), f"manual values (FRED unavailable: {type(exc).__name__})"
+    errors, live = [], {}
+    for sid in FRED_SERIES:
+        try:
+            live[sid] = _clean(_fetch_fred_series(session, sid, timeout))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{sid}: {type(exc).__name__}: {str(exc)[:160]}")
+            break                      # same cause for all series; don't wait four times
+    if len(live) == len(FRED_SERIES):
+        save_dir = Path(cache_dirs[0])
+        try:
+            save_dir.mkdir(parents=True, exist_ok=True)
+            for sid, df in live.items():
+                df.to_csv(save_dir / f"{sid}.csv", index=False)
+        except OSError:
+            pass                       # caching is optional
+        return _features_from(live, as_of), f"FRED live download, as of {as_of}"
+
+    reason = errors[0] if errors else "unknown error"
+    # fallback 2: FRED files already on disk
+    for d in cache_dirs:
+        folder = Path(d)
+        if all((folder / f"{sid}.csv").exists() for sid in FRED_SERIES):
+            cached = {sid: _clean(pd.read_csv(folder / f"{sid}.csv")) for sid in FRED_SERIES}
+            # date the lookup by the daily NASDAQ series; monthly fed funds has its own 45-day allowance
+            latest = pd.to_datetime(cached["NASDAQCOM"]["date"]).max().date()
+            use = min(as_of, latest)
+            return (_features_from(cached, use),
+                    f"cached FRED files in {folder} (data up to {latest}); live download failed - {reason}")
+    # fallback 3: manual values
+    if manual is None:
+        raise RuntimeError(f"Could not get FRED data ({reason}) and no manual market values given")
+    return dict(manual), f"manual values; live download failed - {reason}"
 
 
 PRETTY = {
