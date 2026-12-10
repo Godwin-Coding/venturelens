@@ -1,0 +1,10 @@
+{
+  "dataset": "Price/Sales and EV/Sales Ratios and Margins by Industry Sector",
+  "author": "Aswath Damodaran, NYU Stern",
+  "geography": "US companies",
+  "data_date": "2026-01-05",
+  "downloaded_on": "2026-12-11",
+  "source_url": "https://pages.stern.nyu.edu/~adamodar/pc/datasets/psdata.xls",
+  "file": "damodaran_psdata_2026.xls",
+  "sha256": "32b37302ccb78c6154f6bb991759dedbda838c1dca4a32fc87878d121e28c42b"
+}

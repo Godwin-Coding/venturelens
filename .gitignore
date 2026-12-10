@@ -1,7 +1,7 @@
-data_cache/
-output/
-*.part
-__pycache__/
-.venv/
-venv/
 .env
+.DS_Store
+data/venturelens_cases.sqlite
+data_cache/
+__pycache__/
+*.py[cod]
+.streamlit/secrets.toml

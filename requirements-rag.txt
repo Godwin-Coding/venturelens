@@ -1,0 +1,3 @@
+-r requirements.txt
+faiss-cpu>=1.8
+sentence-transformers>=3.0

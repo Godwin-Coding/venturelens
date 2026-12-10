@@ -1,4 +1,46 @@
-# VentureLens training dataset: how to build it
+# VentureLens
+
+VentureLens is an evidence-grounded startup screening and investment-sizing prototype. It:
+
+- reads one or more PDF/PPTX pitch decks with local OCR and optional vision extraction;
+- prefills an auditable startup/deal questionnaire with page or slide evidence;
+- estimates a calibrated probability of an observed follow-on raise within 24 months;
+- reports a 10th–90th percentile bootstrap prediction range and model influences;
+- calculates bear/base/bull ROI per dollar using dilution and versioned Damodaran EV/Sales data;
+- applies completeness-adjusted, fractional Kelly sizing with portfolio and round caps;
+- validates funding allocation and produces a cited evidence memo using BM25 or optional hybrid retrieval;
+- explicitly saves structured audit cases to local SQLite without storing deck bytes/full text.
+
+It is a research decision-support prototype, not financial advice, and does not execute or
+approve investments.
+
+## Run the app
+
+```bash
+pip install -r requirements.txt
+streamlit run src/app/app.py
+```
+
+For optional dense FAISS retrieval:
+
+```bash
+pip install -r requirements-rag.txt
+```
+
+Configure optional vision and AI memo generation by copying `.env.example` to `.env` and
+adding an OpenAI API key. Deck material is sent externally only after the relevant user action.
+
+## Implemented proposal flow
+
+`deck + questionnaire → derived features → calibrated ML probability → ROI scenarios → capped Kelly sizing → cited memo + audit record`
+
+The official January 2026 Damodaran US industry table is versioned under `data/reference/`.
+The app can load current NASDAQ, VIX, Treasury and federal-funds observations from FRED.
+Evaluation functions for extraction accuracy, Recall@5, citation correctness and sizing backtests
+are included. Numerical extraction/retrieval claims remain pending until the labelled evaluation
+set described in `data/evaluation/README.md` is supplied.
+
+## Training dataset: how to build it
 
 `build_dataset.py` downloads the public data, joins it on the SEC company identifier (CIK), builds the follow-on label, runs 16 quality checks and writes the dataset. One row = one Regulation Crowdfunding offering.
 
