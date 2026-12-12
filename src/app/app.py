@@ -365,6 +365,14 @@ with intake_tab:
         if decks and successfully_parsed == 0:
             submitted["error"] = "None of the uploaded pitch decks could be read"
         if not submitted["error"]:
+            if submitted["notes"]:
+                submitted["evidence_documents"].append(
+                    ("Analyst / meeting notes", [submitted["notes"]])
+                )
+            if submitted["transcript"]:
+                submitted["evidence_documents"].append(
+                    ("Pitch transcript", [submitted["transcript"]])
+                )
             supporting_fields = extract_fields(
                 [], submitted["notes"], submitted["transcript"]
             )
@@ -459,7 +467,7 @@ with intake_tab:
         st.caption(
             f"{len(submitted_materials.get('decks', []))} deck(s) · "
             f"{submitted_materials['deck_pages']} total pages/slides · "
-            f"{len(deck_text):,} extracted text characters"
+            f"{len(deck_text):,} readable deck characters"
         )
         if submitted_materials.get("compressed"):
             st.caption(
@@ -468,10 +476,7 @@ with intake_tab:
                 f"{submitted_materials['processed_bytes'] / 1024 / 1024:.1f} MB"
             )
         if not deck_text.strip():
-            st.warning("This PDF appears image-only. OCR is not implemented yet.")
-        with st.expander("Preview submitted deck text"):
-            st.text_area("Extracted text", deck_text[:20_000], height=280, disabled=True,
-                         key=case_key("extracted_text"))
+            st.warning("No readable text was found after local text extraction and OCR.")
 
 with startup_tab:
     details_heading, details_help = st.columns([5, 1])
@@ -757,18 +762,20 @@ field_labels = {
 
 with extracted_tab:
     st.divider()
-    st.subheader("Extraction evidence")
+    st.subheader("Extracted details and source evidence")
     if not submitted_materials:
         st.info("Submit a deck or notes from the Input tab to begin extraction review.")
     else:
-        st.write(f"**Company:** {submitted_materials.get('company_name') or 'NIL'}")
-        st.write(f"**Deck:** {submitted_materials.get('deck_name') or 'NIL'}")
-        st.write(f"**Notes:** {'Submitted' if submitted_materials.get('notes') else 'NIL'}")
-        st.write(f"**Transcript:** {'Submitted' if submitted_materials.get('transcript') else 'NIL'}")
-        st.caption(
-            "Explicitly labelled values found in the deck or notes are prefilled with evidence. "
-            "Review every extracted value before using the generated results."
+        st.write(
+            f"**Company:** {submitted_materials.get('company_name') or 'NIL'}  ·  "
+            f"**Deck(s):** {submitted_materials.get('deck_name') or 'NIL'}"
         )
+        st.caption(
+            "Deck text, analyst notes and the pitch transcript are scanned together for supported "
+            "startup/deal fields and are included in evidence retrieval. Only recognised, explicitly "
+            "stated facts become structured values."
+        )
+        st.markdown("#### Extracted summary")
         for warning in submitted_materials.get("warnings", []):
             st.error(warning)
         for conflict in submitted_materials.get("conflicts", []):
@@ -816,7 +823,34 @@ with extracted_tab:
         width="stretch",
         column_config={"Evidence": st.column_config.TextColumn("Evidence", width="large")},
     )
-    st.caption("Edit values in Startup details or Deal assumptions above; this table preserves their source evidence.")
+    st.caption("Edit values in Startup and deal details above; this summary preserves their source evidence.")
+    if submitted_materials:
+        with st.expander("View submitted source text"):
+            preview_deck, preview_notes, preview_transcript = st.columns(3)
+            with preview_deck:
+                st.markdown("**Readable deck text**")
+                st.text_area(
+                    "Readable deck text preview",
+                    value=(submitted_materials.get("deck_text") or "No readable deck text found")[:20_000],
+                    height=240, disabled=True, label_visibility="collapsed",
+                    key=case_key("evidence_deck_preview"),
+                )
+            with preview_notes:
+                st.markdown("**Analyst / meeting notes**")
+                st.text_area(
+                    "Analyst notes preview",
+                    value=submitted_materials.get("notes") or "Not submitted",
+                    height=240, disabled=True, label_visibility="collapsed",
+                    key=case_key("evidence_notes_preview"),
+                )
+            with preview_transcript:
+                st.markdown("**Pitch transcript**")
+                st.text_area(
+                    "Pitch transcript preview",
+                    value=submitted_materials.get("transcript") or "Not submitted",
+                    height=240, disabled=True, label_visibility="collapsed",
+                    key=case_key("evidence_transcript_preview"),
+                )
 
 missing_fields = [
     label for key, label in field_labels.items()

@@ -51,7 +51,11 @@ def chunk_pages(
             part = 1
             while start < len(words):
                 text = " ".join(words[start:start + chunk_words])
-                source = f"{document_name} · Page/Slide {page_number}"
+                source = (
+                    document_name
+                    if document_name in {"Analyst / meeting notes", "Pitch transcript"}
+                    else f"{document_name} · Page/Slide {page_number}"
+                )
                 chunks.append(EvidenceChunk(
                     chunk_id=f"{document_name}:{page_number}:{part}", source=source, text=text,
                 ))
