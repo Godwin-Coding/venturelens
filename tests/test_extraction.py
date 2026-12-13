@@ -85,7 +85,7 @@ class ExtractionTests(unittest.TestCase):
             try:
                 font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 48)
             except OSError:
-                font = ImageFont.load_default()
+                font = ImageFont.load_default(size=48)
             for i, line in enumerate(SAMPLE.split(". ")):
                 draw.text((80, 80 + i * 120), line, fill="black", font=font)
             image.save(path, "PDF", resolution=150)

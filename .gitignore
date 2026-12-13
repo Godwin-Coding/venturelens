@@ -5,3 +5,7 @@ data_cache/
 __pycache__/
 *.py[cod]
 .streamlit/secrets.toml
+output/
+*.part
+.venv/
+venv/
